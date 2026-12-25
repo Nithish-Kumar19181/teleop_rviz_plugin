@@ -1,0 +1,7 @@
+<library path="teleop_rviz_plugin">
+  <class name="teleop_rviz_plugin/Teleop"
+         type="teleop_rviz_plugin::TeleopDisplay"
+         base_class_type="rviz_common::Display">
+    <description>Drives a robot with a joystick or the keyboard.</description>
+  </class>
+</library>
