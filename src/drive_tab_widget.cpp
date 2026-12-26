@@ -20,6 +20,7 @@ DriveTabWidget::DriveTabWidget(QWidget * parent) : QWidget(parent)
   inputs_->addWidget(keyboard_);
   connect(joystick_, &JoystickWidget::stickMoved, this, &DriveTabWidget::stickMoved);
   connect(keyboard_, &KeyboardWidget::stickMoved, this, &DriveTabWidget::stickMoved);
+  connect(keyboard_, &KeyboardWidget::limitsStepped, this, &DriveTabWidget::limitsStepped);
 
   speed_label_ = new QLabel(this);
   turn_label_ = new QLabel(this);
@@ -57,6 +58,11 @@ void DriveTabWidget::setCommand(const geometry_msgs::msg::Twist & command)
   turn_label_->setText(
     command.linear.y == 0.0 ? QString("Yaw %1 rad/s").arg(command.angular.z, 0, 'f', 2) :
                               QString("Sideways %1 m/s").arg(command.linear.y, 0, 'f', 2));
+}
+
+void DriveTabWidget::setLimits(const TeleopLimits & limits)
+{
+  keyboard_->setLimits(limits);
 }
 
 void DriveTabWidget::setConnected(bool is_connected, const QString & topic)

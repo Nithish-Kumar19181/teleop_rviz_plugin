@@ -22,12 +22,14 @@ public:
 
   void setInputMode(InputMode input_mode);
   void setCommand(const geometry_msgs::msg::Twist & command);
+  void setLimits(const TeleopLimits & limits);
   void setConnected(bool is_connected, const QString & topic);
   void release();
 
 Q_SIGNALS:
   void stickMoved(const teleop_rviz_plugin::StickPosition & stick);
   void stopClicked();
+  void limitsStepped(double speed_step_m_s, double yaw_rate_step_rad_s);
 
 private:
   QLabel * connection_label_;

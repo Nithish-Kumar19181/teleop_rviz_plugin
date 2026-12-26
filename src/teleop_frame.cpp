@@ -26,9 +26,12 @@ TeleopFrame::TeleopFrame(rclcpp::Node::SharedPtr node, QWidget * parent)
     drive_tab_->setCommand(scale_command(stick_, settings_.limits));
   });
   connect(drive_tab_, &DriveTabWidget::stopClicked, this, &TeleopFrame::stop);
+  connect(
+    drive_tab_, &DriveTabWidget::limitsStepped, settings_tab_, &SettingsTabWidget::stepLimits);
   connect(settings_tab_, &SettingsTabWidget::settingsChanged, this, &TeleopFrame::applySettings);
 
   settings_ = settings_tab_->settings();
+  drive_tab_->setLimits(settings_.limits);
   updatePublisher();
 
   auto * publish_timer = new QTimer(this);
@@ -64,6 +67,8 @@ void TeleopFrame::applySettings()
   const TeleopSettings previous = settings_;
   settings_ = settings_tab_->settings();
   drive_tab_->setInputMode(settings_.input_mode);
+  drive_tab_->setLimits(settings_.limits);
+  drive_tab_->setCommand(scale_command(stick_, settings_.limits));
   if (settings_.topic != previous.topic || settings_.message_type != previous.message_type) {
     updatePublisher();
   }

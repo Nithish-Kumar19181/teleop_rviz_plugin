@@ -17,7 +17,48 @@ KeyboardWidget::KeyboardWidget(QWidget * parent) : QWidget(parent)
   layout->addWidget(addKeyButton(Qt::Key_A, "A  ←"), 1, 0);
   layout->addWidget(addKeyButton(Qt::Key_S, "S  ↓"), 1, 1);
   layout->addWidget(addKeyButton(Qt::Key_D, "D  →"), 1, 2);
-  layout->addWidget(hint_label_, 2, 0, 1, 3);
+
+  speed_label_ = new QLabel(this);
+  yaw_rate_label_ = new QLabel(this);
+  speed_label_->setAlignment(Qt::AlignCenter);
+  yaw_rate_label_->setAlignment(Qt::AlignCenter);
+  layout->addWidget(addStepButton(Qt::Key_Q, "Q  −"), 2, 0);
+  layout->addWidget(speed_label_, 2, 1);
+  layout->addWidget(addStepButton(Qt::Key_E, "E  +"), 2, 2);
+  layout->addWidget(addStepButton(Qt::Key_Z, "Z  −"), 3, 0);
+  layout->addWidget(yaw_rate_label_, 3, 1);
+  layout->addWidget(addStepButton(Qt::Key_C, "C  +"), 3, 2);
+  layout->addWidget(hint_label_, 4, 0, 1, 3);
+  setLimits(TeleopLimits());
+}
+
+QPushButton * KeyboardWidget::addStepButton(int key, const QString & text)
+{
+  auto * button = new QPushButton(text, this);
+  button->setFocusPolicy(Qt::NoFocus);
+  button->setAutoRepeat(true);
+  connect(button, &QPushButton::clicked, this, [this, key] {
+    setFocus();
+    stepLimit(key);
+  });
+  return button;
+}
+
+bool KeyboardWidget::stepLimit(int key)
+{
+  switch (key) {
+    case Qt::Key_E: Q_EMIT limitsStepped(kSpeedStep_m_s, 0.0); return true;
+    case Qt::Key_Q: Q_EMIT limitsStepped(-kSpeedStep_m_s, 0.0); return true;
+    case Qt::Key_C: Q_EMIT limitsStepped(0.0, kYawRateStep_rad_s); return true;
+    case Qt::Key_Z: Q_EMIT limitsStepped(0.0, -kYawRateStep_rad_s); return true;
+    default: return false;
+  }
+}
+
+void KeyboardWidget::setLimits(const TeleopLimits & limits)
+{
+  speed_label_->setText(QString("Set %1 m/s").arg(limits.max_speed_m_s, 0, 'f', 2));
+  yaw_rate_label_->setText(QString("Set %1 rad/s").arg(limits.max_yaw_rate_rad_s, 0, 'f', 2));
 }
 
 QPushButton * KeyboardWidget::addKeyButton(int key, const QString & text)
@@ -93,6 +134,10 @@ void KeyboardWidget::hideEvent(QHideEvent * event)
 void KeyboardWidget::keyPressEvent(QKeyEvent * event)
 {
   const int key = driveKey(event->key());
+  // Auto repeat passes, so that a held key ramps the value. Ctrl shortcuts belong to RViz.
+  if (!(event->modifiers() & Qt::ControlModifier) && stepLimit(key)) {
+    return;
+  }
   if (key == Qt::Key_Space) {
     release();
   } else if (buttons_.count(key) == 0 && key != Qt::Key_Shift) {

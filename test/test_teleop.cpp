@@ -165,6 +165,47 @@ TEST_F(KeyboardTest, StopsOnFocusLossAndSpaceButNotOnAutoRepeat)
   EXPECT_TRUE(stick_.is_released());
 }
 
+TEST_F(KeyboardTest, StepsTheLimitsAlsoOnAutoRepeat)
+{
+  double speed_m_s = 0.0;
+  double yaw_rate_rad_s = 0.0;
+  QObject::connect(
+    &keyboard_, &KeyboardWidget::limitsStepped,
+    [&](double speed_step_m_s, double yaw_rate_step_rad_s) {
+      speed_m_s += speed_step_m_s;
+      yaw_rate_rad_s += yaw_rate_step_rad_s;
+    });
+  send_key(keyboard_, QEvent::KeyPress, Qt::Key_E);
+  send_key(keyboard_, QEvent::KeyPress, Qt::Key_E, true);
+  send_key(keyboard_, QEvent::KeyPress, Qt::Key_Z);
+  EXPECT_DOUBLE_EQ(speed_m_s, 0.1);
+  EXPECT_DOUBLE_EQ(yaw_rate_rad_s, -0.1);
+  // A limit key does not drive.
+  EXPECT_TRUE(stick_.is_released());
+}
+
+TEST(SettingsTab, StepsStayBetweenZeroAndTheHighestValues)
+{
+  SettingsTabWidget settings_tab;
+  settings_tab.stepLimits(0.05, -0.1);
+  EXPECT_NEAR(settings_tab.settings().limits.max_speed_m_s, 0.55, 1e-9);
+  EXPECT_NEAR(settings_tab.settings().limits.max_yaw_rate_rad_s, 0.9, 1e-9);
+
+  settings_tab.stepLimits(10.0, -10.0);
+  EXPECT_DOUBLE_EQ(settings_tab.settings().limits.max_speed_m_s, 1.0);
+  EXPECT_DOUBLE_EQ(settings_tab.settings().limits.max_yaw_rate_rad_s, 0.0);
+}
+
+TEST(SettingsTab, LoadsASpeedAboveTheDefaultHighestValue)
+{
+  rviz_common::Config config;
+  config.mapSetValue("Speed Ceiling", 3.0);
+  config.mapSetValue("Max Speed", 2.5);
+  SettingsTabWidget settings_tab;
+  settings_tab.loadWidget(config);
+  EXPECT_DOUBLE_EQ(settings_tab.settings().limits.max_speed_m_s, 2.5);
+}
+
 TEST(SettingsTab, SavesAndLoads)
 {
   rviz_common::Config config;
@@ -238,6 +279,24 @@ TEST_F(TeleopFrameTest, SendsTwistWhileHeldThenStopsThenIsQuiet)
   const auto message_count = messages.size();
   run_for(std::chrono::milliseconds(300));
   EXPECT_EQ(messages.size(), message_count);
+}
+
+TEST_F(TeleopFrameTest, ChangesTheSpeedWhileADriveKeyIsHeld)
+{
+  std::vector<geometry_msgs::msg::Twist> messages;
+  const auto subscription = record("/teleop_test/step", messages);
+  rviz_common::Config config;
+  config.mapSetValue("Topic", "/teleop_test/step");
+  config.mapSetValue("Input", "Keyboard");
+  frame_.loadWidget(config);
+  run_for(std::chrono::milliseconds(500));
+  auto * keyboard = frame_.findChild<KeyboardWidget *>();
+
+  send_key(*keyboard, QEvent::KeyPress, Qt::Key_W);
+  send_key(*keyboard, QEvent::KeyPress, Qt::Key_E);
+  run_for(std::chrono::milliseconds(300));
+  ASSERT_FALSE(messages.empty());
+  EXPECT_NEAR(messages.back().linear.x, TeleopLimits().max_speed_m_s + 0.05, 1e-9);
 }
 
 TEST_F(TeleopFrameTest, SendsTwistStampedWithTheFrameName)

@@ -31,6 +31,16 @@ SettingsTabWidget::SettingsTabWidget(QWidget * parent) : QWidget(parent)
   sideways_speed_box_ =
     addLimit(limits_form, "Sideways speed (m/s)", defaults.max_sideways_speed_m_s);
   sideways_speed_box_->setSpecialValueText("Off");
+  speed_ceiling_box_ = addLimit(limits_form, "Highest speed (m/s)", 1.0);
+  yaw_rate_ceiling_box_ = addLimit(limits_form, "Highest yaw rate (rad/s)", 2.0);
+  const auto keep_below = [](QDoubleSpinBox * value_box, QDoubleSpinBox * ceiling_box) {
+      value_box->setMaximum(ceiling_box->value());
+      connect(
+        ceiling_box, qOverload<double>(&QDoubleSpinBox::valueChanged), value_box,
+        &QDoubleSpinBox::setMaximum);
+    };
+  keep_below(speed_box_, speed_ceiling_box_);
+  keep_below(yaw_rate_box_, yaw_rate_ceiling_box_);
 
   auto * layout = new QVBoxLayout(this);
   layout->addWidget(command_group);
@@ -61,6 +71,13 @@ QDoubleSpinBox * SettingsTabWidget::addLimit(
     box, qOverload<double>(&QDoubleSpinBox::valueChanged), this,
     &SettingsTabWidget::settingsChanged);
   return box;
+}
+
+void SettingsTabWidget::stepLimits(double speed_step_m_s, double yaw_rate_step_rad_s)
+{
+  // The spin boxes keep the values in range and report the change.
+  speed_box_->setValue(speed_box_->value() + speed_step_m_s);
+  yaw_rate_box_->setValue(yaw_rate_box_->value() + yaw_rate_step_rad_s);
 }
 
 void SettingsTabWidget::updateFrameNameVisibility()
@@ -99,6 +116,12 @@ void SettingsTabWidget::loadWidget(const rviz_common::Config & config)
       input_mode_box_->setCurrentText(text);
     }
     float value;
+    if (config.mapGetFloat("Speed Ceiling", &value)) {
+      speed_ceiling_box_->setValue(value);
+    }
+    if (config.mapGetFloat("Yaw Rate Ceiling", &value)) {
+      yaw_rate_ceiling_box_->setValue(value);
+    }
     if (config.mapGetFloat("Max Speed", &value)) {
       speed_box_->setValue(value);
     }
@@ -121,6 +144,8 @@ void SettingsTabWidget::saveWidget(rviz_common::Config config) const
   config.mapSetValue("Max Speed", speed_box_->value());
   config.mapSetValue("Max Yaw Rate", yaw_rate_box_->value());
   config.mapSetValue("Max Sideways Speed", sideways_speed_box_->value());
+  config.mapSetValue("Speed Ceiling", speed_ceiling_box_->value());
+  config.mapSetValue("Yaw Rate Ceiling", yaw_rate_ceiling_box_->value());
 }
 
 }  // namespace teleop_rviz_plugin

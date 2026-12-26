@@ -34,6 +34,8 @@ public:
   explicit SettingsTabWidget(QWidget * parent = nullptr);
 
   TeleopSettings settings() const;
+  // Changes the speed and the yaw rate, from 0 up to their highest values.
+  void stepLimits(double speed_step_m_s, double yaw_rate_step_rad_s);
   void loadWidget(const rviz_common::Config & config);
   void saveWidget(rviz_common::Config config) const;
 
@@ -52,6 +54,8 @@ private:
   QDoubleSpinBox * speed_box_;
   QDoubleSpinBox * yaw_rate_box_;
   QDoubleSpinBox * sideways_speed_box_;
+  QDoubleSpinBox * speed_ceiling_box_;
+  QDoubleSpinBox * yaw_rate_ceiling_box_;
 };
 
 }  // namespace teleop_rviz_plugin
